@@ -1,0 +1,6 @@
+{
+  "name": "Quantiva — Financial Intelligence Terminal",
+  "description": "Quantitative financial intelligence platform for the Pakistan Stock Exchange (PSX) and global macro markets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

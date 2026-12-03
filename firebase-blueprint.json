@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and non-self-modifiable subscription tier metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tier": { "type": "string", "enum": ["free", "plus", "premium"] },
+        "role": { "type": "string", "enum": ["analyst"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "tier", "role", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "User workspace and alert notification preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "defaultCurrency": { "type": "string", "enum": ["PKR", "USD"] },
+        "defaultExchange": { "type": "string", "enum": ["PSX", "GLOBAL"] },
+        "emailAlertsEnabled": { "type": "boolean" },
+        "crisisAlertsEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "defaultCurrency", "defaultExchange", "emailAlertsEnabled", "crisisAlertsEnabled", "updatedAt"]
+    },
+    "Watchlist": {
+      "title": "Watchlist",
+      "description": "Named personal ticker watchlist owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "description", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "Individual equity ticker saved inside a user watchlist.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "watchlistId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[A-Z0-9.=^\\-]{1,16}$" },
+        "exchange": { "type": "string", "enum": ["PSX", "GLOBAL"] },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "watchlistId", "symbol", "exchange", "companyName", "notes", "createdAt"]
+    },
+    "UserAlert": {
+      "title": "UserAlert",
+      "description": "Market, alpha signal, or crisis volatility alert rule.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[A-Z0-9.=^\\-]{1,16}$" },
+        "conditionType": { "type": "string", "enum": ["PRICE_ABOVE", "PRICE_BELOW", "ALPHA_LONG", "ALPHA_SHORT", "CRISIS_MODE"] },
+        "threshold": { "type": "number" },
+        "channel": { "type": "string", "enum": ["IN_APP", "EMAIL"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "TRIGGERED", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symbol", "conditionType", "threshold", "channel", "status", "createdAt", "updatedAt"]
+    },
+    "PaperPortfolio": {
+      "title": "PaperPortfolio",
+      "description": "Virtual paper trading portfolio account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "currency": { "type": "string", "enum": ["PKR", "USD"] },
+        "initialCapital": { "type": "number" },
+        "cashBalance": { "type": "number" },
+        "status": { "type": "string", "enum": ["ACTIVE", "CLOSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "currency", "initialCapital", "cashBalance", "status", "createdAt", "updatedAt"]
+    },
+    "PaperPosition": {
+      "title": "PaperPosition",
+      "description": "Open equity position held within a paper portfolio.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "portfolioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[A-Z0-9.=^\\-]{1,16}$" },
+        "exchange": { "type": "string", "enum": ["PSX", "GLOBAL"] },
+        "quantity": { "type": "number" },
+        "avgCost": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "portfolioId", "symbol", "exchange", "quantity", "avgCost", "updatedAt"]
+    },
+    "PaperTransaction": {
+      "title": "PaperTransaction",
+      "description": "Immutable virtual trade ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "portfolioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[A-Z0-9.=^\\-]{1,16}$" },
+        "side": { "type": "string", "enum": ["BUY", "SELL"] },
+        "quantity": { "type": "number" },
+        "price": { "type": "number" },
+        "fee": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["PKR", "USD"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "portfolioId", "symbol", "side", "quantity", "price", "fee", "totalAmount", "currency", "createdAt"]
+    },
+    "GeneratedReport": {
+      "title": "GeneratedReport",
+      "description": "Saved financial intelligence brief or export record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "reportType": { "type": "string", "enum": ["MARKET_BRIEF", "TICKER_DOSSIER", "PORTFOLIO_AUDIT"] },
+        "symbol": { "type": "string", "maxLength": 16 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "format": { "type": "string", "enum": ["MARKDOWN", "CSV", "PDF_PRINT"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "reportType", "symbol", "summary", "format", "createdAt"]
+    },
+    "Investigation": {
+      "title": "Investigation",
+      "description": "Saved autonomous AI financial intelligence investigation report and tool activity trace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "executiveSummary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "dataMode": { "type": "string", "enum": ["LIVE", "DEMO", "MIXED"] },
+        "toolsUsedCount": { "type": "integer" },
+        "sourceCount": { "type": "integer" },
+        "reportJson": { "type": "string", "minLength": 2, "maxLength": 28000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "question",
+        "executiveSummary",
+        "dataMode",
+        "toolsUsedCount",
+        "sourceCount",
+        "reportJson",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account document isolated by userId."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User workspace preferences document."
+    },
+    "/users/{userId}/watchlists/{watchlistId}": {
+      "schema": { "$ref": "#/entities/Watchlist" },
+      "description": "Personal ticker watchlists owned by userId."
+    },
+    "/users/{userId}/watchlists/{watchlistId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "Tickers inside a personal watchlist."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/UserAlert" },
+      "description": "Personalized market and signal alert definitions."
+    },
+    "/users/{userId}/paperPortfolios/{portfolioId}": {
+      "schema": { "$ref": "#/entities/PaperPortfolio" },
+      "description": "Virtual paper trading portfolios."
+    },
+    "/users/{userId}/paperPortfolios/{portfolioId}/positions/{symbol}": {
+      "schema": { "$ref": "#/entities/PaperPosition" },
+      "description": "Open equity positions inside a paper portfolio."
+    },
+    "/users/{userId}/paperPortfolios/{portfolioId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/PaperTransaction" },
+      "description": "Immutable trade execution history inside a paper portfolio."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/GeneratedReport" },
+      "description": "Saved intelligence reports generated for the user."
+    },
+    "/users/{userId}/investigations/{investigationId}": {
+      "schema": { "$ref": "#/entities/Investigation" },
+      "description": "Saved autonomous AI agent financial investigations owned by userId."
+    }
+  }
+}

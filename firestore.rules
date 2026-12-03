@@ -1,0 +1,335 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check document (read-only)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSymbol(sym) {
+      return sym is string && sym.size() >= 1 && sym.size() <= 16 && sym.matches('^[A-Z0-9.=\\^\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'tier', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'tier', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.tier in ['free', 'plus', 'premium']
+        && data.role == 'analyst'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return data.keys().hasAll(['userId', 'defaultCurrency', 'defaultExchange', 'emailAlertsEnabled', 'crisisAlertsEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'defaultCurrency', 'defaultExchange', 'emailAlertsEnabled', 'crisisAlertsEnabled', 'updatedAt'])
+        && data.userId == userId
+        && data.defaultCurrency in ['PKR', 'USD']
+        && data.defaultExchange in ['PSX', 'GLOBAL']
+        && data.emailAlertsEnabled is bool
+        && data.crisisAlertsEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchlist(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'description', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.description is string && data.description.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchlistItem(data, userId, watchlistId) {
+      return data.keys().hasAll(['userId', 'watchlistId', 'symbol', 'exchange', 'companyName', 'notes', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'watchlistId', 'symbol', 'exchange', 'companyName', 'notes', 'createdAt'])
+        && data.userId == userId
+        && data.watchlistId == watchlistId
+        && isValidSymbol(data.symbol)
+        && data.exchange in ['PSX', 'GLOBAL']
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAlert(data, userId) {
+      return data.keys().hasAll(['userId', 'symbol', 'conditionType', 'threshold', 'channel', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'symbol', 'conditionType', 'threshold', 'channel', 'status', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && isValidSymbol(data.symbol)
+        && data.conditionType in ['PRICE_ABOVE', 'PRICE_BELOW', 'ALPHA_LONG', 'ALPHA_SHORT', 'CRISIS_MODE']
+        && (data.threshold is int || data.threshold is float)
+        && data.channel in ['IN_APP', 'EMAIL']
+        && data.status in ['ACTIVE', 'TRIGGERED', 'ARCHIVED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaperPortfolio(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'currency', 'initialCapital', 'cashBalance', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'currency', 'initialCapital', 'cashBalance', 'status', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.currency in ['PKR', 'USD']
+        && (data.initialCapital is int || data.initialCapital is float) && data.initialCapital > 0 && data.initialCapital <= 1000000000
+        && (data.cashBalance is int || data.cashBalance is float) && data.cashBalance >= 0 && data.cashBalance <= 10000000000
+        && data.status in ['ACTIVE', 'CLOSED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaperPosition(data, userId, portfolioId) {
+      return data.keys().hasAll(['userId', 'portfolioId', 'symbol', 'exchange', 'quantity', 'avgCost', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'portfolioId', 'symbol', 'exchange', 'quantity', 'avgCost', 'updatedAt'])
+        && data.userId == userId
+        && data.portfolioId == portfolioId
+        && isValidSymbol(data.symbol)
+        && data.exchange in ['PSX', 'GLOBAL']
+        && (data.quantity is int || data.quantity is float) && data.quantity >= 0 && data.quantity <= 100000000
+        && (data.avgCost is int || data.avgCost is float) && data.avgCost >= 0 && data.avgCost <= 10000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaperTransaction(data, userId, portfolioId) {
+      return data.keys().hasAll(['userId', 'portfolioId', 'symbol', 'side', 'quantity', 'price', 'fee', 'totalAmount', 'currency', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'portfolioId', 'symbol', 'side', 'quantity', 'price', 'fee', 'totalAmount', 'currency', 'createdAt'])
+        && data.userId == userId
+        && data.portfolioId == portfolioId
+        && isValidSymbol(data.symbol)
+        && data.side in ['BUY', 'SELL']
+        && (data.quantity is int || data.quantity is float) && data.quantity > 0 && data.quantity <= 100000000
+        && (data.price is int || data.price is float) && data.price > 0 && data.price <= 10000000
+        && (data.fee is int || data.fee is float) && data.fee >= 0 && data.fee <= 10000000
+        && (data.totalAmount is int || data.totalAmount is float) && data.totalAmount > 0 && data.totalAmount <= 10000000000
+        && data.currency in ['PKR', 'USD']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGeneratedReport(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'reportType', 'symbol', 'summary', 'format', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'title', 'reportType', 'symbol', 'summary', 'format', 'createdAt'])
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.reportType in ['MARKET_BRIEF', 'TICKER_DOSSIER', 'PORTFOLIO_AUDIT']
+        && data.symbol is string && data.symbol.size() <= 16
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 4000
+        && data.format in ['MARKDOWN', 'CSV', 'PDF_PRINT']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidInvestigation(data, userId) {
+      return data.keys().hasAll(['userId', 'question', 'executiveSummary', 'dataMode', 'toolsUsedCount', 'sourceCount', 'reportJson', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'question', 'executiveSummary', 'dataMode', 'toolsUsedCount', 'sourceCount', 'reportJson', 'createdAt'])
+        && data.userId == userId
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 1200
+        && data.executiveSummary is string && data.executiveSummary.size() >= 1 && data.executiveSummary.size() <= 2000
+        && data.dataMode in ['LIVE', 'DEMO', 'MIXED']
+        && data.toolsUsedCount is int && data.toolsUsedCount >= 0 && data.toolsUsedCount <= 50
+        && data.sourceCount is int && data.sourceCount >= 0 && data.sourceCount <= 100
+        && data.reportJson is string && data.reportJson.size() >= 2 && data.reportJson.size() <= 28000
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().tier == 'free'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().tier == existing().tier
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+
+      match /preferences/{prefId} {
+        allow get: if isValidId(userId) && prefId == 'settings' && isOwner(userId);
+        allow create, update: if isValidId(userId)
+          && prefId == 'settings'
+          && isVerifiedOwner(userId)
+          && isValidUserPreferences(incoming(), userId)
+          && incoming().updatedAt == request.time;
+      }
+
+      match /watchlists/{watchlistId} {
+        allow get: if isValidId(userId) && isValidId(watchlistId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(watchlistId)
+          && isVerifiedOwner(userId)
+          && isValidWatchlist(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(watchlistId)
+          && isVerifiedOwner(userId)
+          && isValidWatchlist(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(watchlistId) && isVerifiedOwner(userId);
+
+        match /items/{itemId} {
+          allow get: if isValidId(userId) && isValidId(watchlistId) && isValidId(itemId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(watchlistId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+          allow create: if isValidId(userId) && isValidId(watchlistId) && isValidId(itemId)
+            && isVerifiedOwner(userId)
+            && isValidWatchlistItem(incoming(), userId, watchlistId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/watchlists/$(watchlistId));
+          allow update: if isValidId(userId) && isValidId(watchlistId) && isValidId(itemId)
+            && isVerifiedOwner(userId)
+            && isValidWatchlistItem(incoming(), userId, watchlistId)
+            && incoming().userId == existing().userId
+            && incoming().watchlistId == existing().watchlistId
+            && incoming().symbol == existing().symbol
+            && incoming().exchange == existing().exchange
+            && incoming().createdAt == existing().createdAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['notes']);
+          allow delete: if isValidId(userId) && isValidId(watchlistId) && isValidId(itemId) && isVerifiedOwner(userId);
+        }
+      }
+
+      match /alerts/{alertId} {
+        allow get: if isValidId(userId) && isValidId(alertId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(alertId)
+          && isVerifiedOwner(userId)
+          && isValidAlert(incoming(), userId)
+          && incoming().status == 'ACTIVE'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(alertId)
+          && isVerifiedOwner(userId)
+          && isValidAlert(incoming(), userId)
+          && existing().status != 'ARCHIVED'
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().diff(existing()).affectedKeys().hasOnly(['threshold', 'channel', 'updatedAt'])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(alertId) && isVerifiedOwner(userId);
+      }
+
+      match /paperPortfolios/{portfolioId} {
+        allow get: if isValidId(userId) && isValidId(portfolioId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(portfolioId)
+          && isVerifiedOwner(userId)
+          && isValidPaperPortfolio(incoming(), userId)
+          && incoming().status == 'ACTIVE'
+          && incoming().cashBalance == incoming().initialCapital
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(portfolioId)
+          && isVerifiedOwner(userId)
+          && isValidPaperPortfolio(incoming(), userId)
+          && existing().status == 'ACTIVE'
+          && incoming().userId == existing().userId
+          && incoming().currency == existing().currency
+          && incoming().initialCapital == existing().initialCapital
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().diff(existing()).affectedKeys().hasOnly(['cashBalance', 'updatedAt'])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])) ||
+            (incoming().status == 'CLOSED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+
+        match /positions/{symbol} {
+          allow get: if isValidId(userId) && isValidId(portfolioId) && isValidSymbol(symbol) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(portfolioId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+          allow create, update: if isValidId(userId) && isValidId(portfolioId) && isValidSymbol(symbol)
+            && isVerifiedOwner(userId)
+            && isValidPaperPosition(incoming(), userId, portfolioId)
+            && incoming().symbol == symbol
+            && incoming().updatedAt == request.time
+            && get(/databases/$(database)/documents/users/$(userId)/paperPortfolios/$(portfolioId)).data.status == 'ACTIVE';
+          allow delete: if isValidId(userId) && isValidId(portfolioId) && isValidSymbol(symbol)
+            && isVerifiedOwner(userId)
+            && get(/databases/$(database)/documents/users/$(userId)/paperPortfolios/$(portfolioId)).data.status == 'ACTIVE';
+        }
+
+        match /transactions/{txId} {
+          allow get: if isValidId(userId) && isValidId(portfolioId) && isValidId(txId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(portfolioId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+          allow create: if isValidId(userId) && isValidId(portfolioId) && isValidId(txId)
+            && isVerifiedOwner(userId)
+            && isValidPaperTransaction(incoming(), userId, portfolioId)
+            && incoming().createdAt == request.time
+            && get(/databases/$(database)/documents/users/$(userId)/paperPortfolios/$(portfolioId)).data.status == 'ACTIVE';
+          allow update, delete: if false;
+        }
+      }
+
+      match /reports/{reportId} {
+        allow get: if isValidId(userId) && isValidId(reportId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(reportId)
+          && isVerifiedOwner(userId)
+          && isValidGeneratedReport(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(reportId) && isVerifiedOwner(userId);
+      }
+
+      match /investigations/{investigationId} {
+        allow get: if isValidId(userId) && isValidId(investigationId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(investigationId)
+          && isVerifiedOwner(userId)
+          && isValidInvestigation(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(investigationId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}
